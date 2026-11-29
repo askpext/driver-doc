@@ -1,0 +1,11 @@
+/target/
+/.deps/
+/artifacts/
+*.log
+
+# Original local design references; the app uses background.png.
+/assets/bay.jpg
+/assets/city.jpg
+/assets/clouds.jpg
+/assets/engraving.jpg
+/assets/grain.jpg
