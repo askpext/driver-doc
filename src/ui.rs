@@ -602,16 +602,53 @@ fn device(s: &State) -> El {
 }
 
 fn footer(s: &State) -> El {
-    label(
-        s.inventory
-            .as_ref()
-            .map_or("Waiting for a scan".into(), |i| {
-                format!("Last scanned {}", i.captured_at)
-            }),
-        10.0,
-        400.0,
-        MUTED,
-    )
+    row()
+        .w_full()
+        .center_y()
+        .gap(12.0)
+        .child(label(
+            s.inventory
+                .as_ref()
+                .map_or("Waiting for a scan".into(), |i| {
+                    format!("Last scanned {}", i.captured_at)
+                }),
+            10.0,
+            400.0,
+            MUTED,
+        ))
+        .child(spacer())
+        .child(label(
+            format!("v{}", env!("CARGO_PKG_VERSION")),
+            10.0,
+            400.0,
+            MUTED,
+        ))
+        .child(
+            row()
+                .key("third-party-notices")
+                .role("button")
+                .label("Third-party notices")
+                .focusable(true)
+                .h(30.0)
+                .px(10.0)
+                .center()
+                .radius(8.0)
+                .hover(Color::WHITE.alpha(0.08))
+                .on_press_tx(|s: &mut State, tx| {
+                    let directory = crate::inventory::data_dir();
+                    let path = directory.join("THIRD_PARTY_NOTICES.txt");
+                    if let Err(error) = std::fs::create_dir_all(&directory).and_then(|_| {
+                        std::fs::write(&path, include_str!("../THIRD_PARTY_NOTICES.txt"))
+                    }) {
+                        s.notice = Some(format!("Could not open notices: {error}"));
+                        return;
+                    }
+                    if let Err(error) = tx.open_path(&path) {
+                        s.notice = Some(format!("Could not open notices: {error}"));
+                    }
+                })
+                .child(label("Third-party notices", 10.0, 400.0, MUTED)),
+        )
 }
 
 fn changes(s: &State) -> El {
