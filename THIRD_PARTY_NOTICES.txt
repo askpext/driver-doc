@@ -444,6 +444,13 @@ pxfm 0.1.30
 License: BSD-3-Clause OR Apache-2.0
 Repository: https://github.com/awxkee/pxfm
 
+qrcodegen 1.8.0
+License: MIT
+Repository: https://github.com/nayuki/QR-Code-generator
+
+Package declares the SPDX license above; shared license material follows.
+Authors: Project Nayuki
+
 quick-error 2.0.1
 License: MIT/Apache-2.0
 Repository: http://github.com/tailhook/quick-error

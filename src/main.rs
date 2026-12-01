@@ -1,10 +1,23 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod apps;
+mod clipboard;
+mod control;
+mod discover;
+mod downloads;
+mod file_ops;
+mod files;
 mod icons;
 mod inventory;
+mod notes;
+mod pocket;
+mod preview;
+mod processes;
+mod storage;
 #[cfg(test)]
 mod tests;
+mod transfers;
 mod ui;
 
 use inventory::Inventory;
@@ -19,7 +32,34 @@ enum Page {
     Changes,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Section {
+    Drivers,
+    Processes,
+    Storage,
+    Files,
+    Apps,
+    Control,
+    Clipboard,
+    Transfers,
+    Downloads,
+    Discover,
+    Notes,
+    Pocket,
+}
+
 struct State {
+    section: Section,
+    processes: processes::ProcessState,
+    storage: storage::StorageState,
+    files: files::FileState,
+    apps: apps::AppState,
+    control: control::ControlState,
+    clipboard: clipboard::ClipboardState,
+    downloads: downloads::Downloads,
+    discover: discover::Discover,
+    notes: notes::Notes,
+    pocket: pocket::Pocket,
     inventory: Option<Inventory>,
     baseline: Option<Inventory>,
     receiver: Option<Receiver<Result<Inventory, String>>>,
@@ -36,6 +76,74 @@ struct State {
 }
 
 impl State {
+    fn switch_section(&mut self, section: Section) {
+        if section == Section::Pocket {
+            self.pocket.show();
+        } else {
+            self.pocket.hide();
+        }
+        if self.section == Section::Notes {
+            self.notes.flush();
+        }
+        if section != Section::Files {
+            self.files.preview.close();
+        }
+        self.section = section;
+        if section != Section::Downloads {
+            self.downloads.hide();
+        }
+        self.hovered_category = None;
+        self.processes.pending_end = None;
+        if section == Section::Notes {
+            if let Some(waker) = self.waker.clone() {
+                self.notes.initialize(waker);
+            }
+        }
+        if section == Section::Discover {
+            if let Some(waker) = self.waker.clone() {
+                self.discover.open(waker);
+            }
+        }
+        if section == Section::Downloads {
+            if let Some(waker) = self.waker.clone() {
+                self.downloads.initialize(waker);
+            }
+        }
+        if section == Section::Clipboard {
+            if let Some(waker) = self.waker.clone() {
+                self.clipboard.initialize(waker);
+            }
+        }
+        if section == Section::Processes {
+            if let Some(waker) = self.waker.clone() {
+                self.processes.activate(waker);
+            }
+        } else {
+            self.processes.pause();
+        }
+        if section == Section::Control {
+            if let Some(waker) = self.waker.clone() {
+                self.control.activate(waker);
+            }
+        } else {
+            self.control.pause();
+        }
+        if section == Section::Storage && !self.storage.loaded && !self.storage.loading {
+            if let Some(waker) = self.waker.clone() {
+                self.storage.load_drives(waker);
+            }
+        }
+        if section == Section::Files {
+            if let Some(waker) = self.waker.clone() {
+                self.files.initialize(waker);
+            }
+        }
+        if section == Section::Apps && !self.apps.loaded && !self.apps.loading {
+            if let Some(waker) = self.waker.clone() {
+                self.apps.load(waker);
+            }
+        }
+    }
     fn open_category(&mut self, category: &str) {
         self.hovered_category = None;
         self.category = category.into();
@@ -82,6 +190,17 @@ impl State {
             .and_then(|i| i.drivers.first())
             .map(|d| d.id.clone());
         Self {
+            section: Section::Drivers,
+            processes: processes::ProcessState::default(),
+            storage: storage::StorageState::default(),
+            files: files::FileState::default(),
+            apps: apps::AppState::default(),
+            control: control::ControlState::default(),
+            clipboard: clipboard::ClipboardState::default(),
+            downloads: Default::default(),
+            discover: Default::default(),
+            notes: Default::default(),
+            pocket: Default::default(),
             inventory,
             baseline,
             receiver: None,
@@ -159,9 +278,41 @@ fn setup(state: &mut State, waker: Waker) {
     }
 }
 
-fn poll(state: &mut State, _: f64, _: &mut Tx) -> bool {
+fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
+    let processes_changed = state.processes.poll();
+    let storage_changed = state.storage.poll();
+    let files_changed = state.files.poll(state.waker.clone());
+    let apps_changed = state.apps.poll(state.waker.clone());
+    let control_changed = state.control.poll();
+    let clipboard_changed = state.clipboard.poll();
+    let downloads_changed = state.downloads.poll();
+    let discover_changed = state.discover.poll();
+    let notes_changed = state.notes.poll();
+    let pocket_changed = state.pocket.poll(&mut state.notes);
+    let background_changed = processes_changed
+        || storage_changed
+        || files_changed
+        || apps_changed
+        || control_changed
+        || clipboard_changed
+        || downloads_changed
+        || discover_changed
+        || notes_changed
+        || pocket_changed;
+    if apps_changed && state.section == Section::Apps {
+        tx.animated();
+    }
+    if files_changed && matches!(state.section, Section::Files | Section::Transfers) {
+        tx.animated();
+    }
+    if processes_changed && state.section == Section::Processes {
+        tx.animated();
+    }
+    if storage_changed && state.section == Section::Storage && !state.storage.scanning {
+        tx.animated();
+    }
     let Some(receiver) = &state.receiver else {
-        return false;
+        return background_changed;
     };
     match receiver.try_recv() {
         Ok(result) => {
@@ -188,7 +339,7 @@ fn poll(state: &mut State, _: f64, _: &mut Tx) -> bool {
             state.notice = Some("The inventory worker stopped. Try scanning again.".into());
             true
         }
-        Err(mpsc::TryRecvError::Empty) => false,
+        Err(mpsc::TryRecvError::Empty) => background_changed,
     }
 }
 
@@ -212,12 +363,78 @@ fn main() {
             }
         }
     }
-    rune::run(AppSpec {
+    rune::App::new(AppSpec {
         min_size: Some((1180.0, 760.0)),
         setup: Some(setup),
         poll: Some(poll),
-        on_key: Some(|s, event, _| {
-            if event.key == rune::Key::Escape && s.page != Page::Overview {
+        on_key: Some(|s, event, tx| {
+            if s.section == Section::Notes {
+                return ui::notes_key(s, event, tx);
+            }
+            if s.section == Section::Downloads {
+                if event.key == rune::Key::Command('l') {
+                    tx.focus("downloads-url", true);
+                    return true;
+                }
+                if event.key == rune::Key::Escape {
+                    s.downloads.changing_folder = false;
+                    return true;
+                }
+                return false;
+            }
+            if s.section == Section::Transfers {
+                if event.key == rune::Key::Escape {
+                    s.files.operations.pending = None;
+                    return true;
+                }
+                return false;
+            }
+            if s.section == Section::Clipboard {
+                if event.key == rune::Key::Command('f') {
+                    tx.focus("clipboard-search", true);
+                    return true;
+                }
+                if event.key == rune::Key::Escape {
+                    s.clipboard.selected = None;
+                    s.clipboard.confirm_clear = false;
+                    return true;
+                }
+                return false;
+            }
+            if s.section == Section::Control && event.key == rune::Key::Escape {
+                s.control.output_picker = false;
+                if s.control.mixer_open {
+                    s.control.set_mixer(false);
+                }
+                return true;
+            }
+            if s.section == Section::Apps {
+                if event.key == rune::Key::Escape {
+                    s.apps.pending = None;
+                    s.apps.selected = None;
+                    return true;
+                }
+                if event.key == rune::Key::Command('f') {
+                    tx.focus("apps-search", true);
+                    return true;
+                }
+                return false;
+            }
+            if s.section == Section::Files {
+                return ui::files_key(s, event, tx);
+            }
+            if event.key == rune::Key::Escape && s.section == Section::Storage {
+                if s.storage.scanning {
+                    s.storage.cancel();
+                } else {
+                    s.storage.back();
+                }
+                true
+            } else if event.key == rune::Key::Escape && s.section == Section::Processes {
+                s.processes.pending_end = None;
+                s.processes.selected = None;
+                true
+            } else if event.key == rune::Key::Escape && s.page != Page::Overview {
                 s.back();
                 true
             } else {
@@ -235,5 +452,34 @@ fn main() {
             ("changes", |s| s.page = Page::Changes),
         ],
         ..AppSpec::new("Driver Doc", (1480.0, 960.0), State::init, ui::view)
-    });
+    })
+    .on_visibility(|s, visible, _| {
+        if visible && s.section == Section::Pocket {
+            s.pocket.show();
+        } else {
+            s.pocket.hide();
+        }
+        if visible && s.section == Section::Downloads {
+            if let Some(waker) = s.waker.clone() {
+                s.downloads.initialize(waker);
+            }
+        } else {
+            s.downloads.hide();
+        }
+        if visible && s.section == Section::Control {
+            if let Some(waker) = s.waker.clone() {
+                s.control.activate(waker);
+            }
+        } else {
+            s.control.pause();
+        }
+        if visible && s.section == Section::Processes {
+            if let Some(waker) = s.waker.clone() {
+                s.processes.activate(waker);
+            }
+        } else {
+            s.processes.pause();
+        }
+    })
+    .run();
 }
