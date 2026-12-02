@@ -5,7 +5,7 @@ use crate::{
 };
 use rune::{
     Color, Cx, El, GrowthSpec, Icon, ScrollSpec, Shape, Spring, SurfaceFit, TextStyle, Transition,
-    col, el, icon, row, text, text_input,
+    col, el, row, text, text_input,
 };
 #[path = "apps_ui.rs"]
 mod apps_ui;
@@ -32,6 +32,10 @@ mod storage_ui;
 mod transfers_ui;
 pub use files_ui::key as files_key;
 
+fn icon(glyph: &'static Icon, size: f32) -> El {
+    rune::icon(icons::at_size(glyph, size), size)
+}
+
 fn c(hex: u32) -> Color {
     let decode = |v: u32| {
         let s = v as f32 / 255.0;
@@ -48,7 +52,7 @@ fn c(hex: u32) -> Color {
         a: 1.0,
     }
 }
-const NAVY: u32 = 0x101A25;
+const NAVY: u32 = 0x111719;
 const INK: u32 = 0xF1E8DC;
 const MUTED: u32 = 0xB9C3CC;
 const ACCENT: u32 = 0xF6AA93;
@@ -71,20 +75,70 @@ fn spacer() -> El {
     el().grow(1.0).min_w(0.0).min_h(0.0)
 }
 fn button(key: &str, title: &str, primary: bool, action: impl Fn(&mut State) + 'static) -> El {
+    action_button(
+        key,
+        title,
+        if primary {
+            ButtonTone::Primary
+        } else {
+            ButtonTone::Secondary
+        },
+        action,
+    )
+}
+
+#[derive(Clone, Copy)]
+enum ButtonTone {
+    Primary,
+    Secondary,
+    Quiet,
+}
+
+fn action_button(
+    key: &str,
+    title: &str,
+    tone: ButtonTone,
+    action: impl Fn(&mut State) + 'static,
+) -> El {
+    let (fill, hover, border, foreground) = match tone {
+        ButtonTone::Primary => (c(ACCENT), c(0xFFC0AB), c(ACCENT).alpha(0.85), NAVY),
+        ButtonTone::Secondary => (
+            Color::WHITE.alpha(0.045),
+            Color::WHITE.alpha(0.085),
+            Color::WHITE.alpha(0.12),
+            INK,
+        ),
+        ButtonTone::Quiet => (
+            Color::TRANSPARENT,
+            Color::WHITE.alpha(0.055),
+            Color::TRANSPARENT,
+            MUTED,
+        ),
+    };
     row()
         .key(key)
         .role("button")
         .label(title)
         .focusable(true)
+        .w_fit()
         .h(36.0)
         .px(14.0)
+        .gap(8.0)
         .center()
-        .radius(9.0)
-        .fill(Color::WHITE.alpha(if primary { 0.16 } else { 0.06 }))
-        .border(1.0, Color::WHITE.alpha(0.12))
-        .hover(Color::WHITE.alpha(0.20))
+        .radius(11.0)
+        .fill(fill)
+        .border(1.0, border)
+        .hover(hover)
+        .hover_border(if matches!(tone, ButtonTone::Primary) {
+            c(0xFFD4C6)
+        } else {
+            Color::WHITE.alpha(0.20)
+        })
+        .hover_motion(Spring::new(0.16, 0.0), Spring::new(0.22, 0.0))
+        .press_scale(0.98)
+        .focus_ring(2.0, 3.0, c(ACCENT).alpha(0.75))
         .on_press(action)
-        .child(label(title, 12.0, 500.0, INK))
+        .child(label(title, 12.0, 550.0, foreground))
 }
 
 fn icon_button(
@@ -102,7 +156,9 @@ fn icon_button(
         .center()
         .radius(12.0)
         .hover(Color::WHITE.alpha(0.12))
-        .press_scale(0.91)
+        .hover_motion(Spring::new(0.16, 0.0), Spring::new(0.22, 0.0))
+        .press_scale(0.96)
+        .focus_ring(2.0, 3.0, c(ACCENT).alpha(0.75))
         .on_press(action)
         .child(icon(glyph, 19.0).color(c(INK)))
 }
@@ -196,8 +252,8 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
             .linear_gradient(
                 0.0,
                 [
-                    (0.0, Color::BLACK.alpha(0.70)),
-                    (1.0, Color::BLACK.alpha(0.40)),
+                    (0.0, Color::BLACK.alpha(0.14)),
+                    (1.0, Color::BLACK.alpha(0.04)),
                 ],
             )
             .child(sidebar(s))
@@ -221,7 +277,7 @@ fn sidebar(s: &State) -> El {
             el().w_full()
                 .h(50.0)
                 .center()
-                .child(label("dd", 20.0, 600.0, INK)),
+                .child(icon(&icons::NOOK, 30.0).color(c(ACCENT))),
         )
         .child(spacer());
     for (section, key, title, glyph) in [
@@ -230,7 +286,7 @@ fn sidebar(s: &State) -> El {
             Section::Processes,
             "nav-processes",
             "Processes",
-            &icons::SYSTEM,
+            &icons::ACTIVITY,
         ),
         (Section::Storage, "nav-storage", "Storage", &icons::STORAGE),
         (Section::Files, "nav-files", "Files", &icons::FOLDER),
@@ -311,7 +367,7 @@ fn topbar(s: &State) -> El {
         bar = bar.child(icon_button("back", "Back", &icons::BACK, |s| s.back()));
     }
     bar = bar
-        .child(label("driver doc", 14.0, 500.0, INK).key("brand"))
+        .child(label("nook", 14.0, 500.0, INK).key("brand"))
         .child(spacer());
     if s.section == Section::Drivers {
         bar = bar.child(icon_button(

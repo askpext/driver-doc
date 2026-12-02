@@ -25,7 +25,7 @@ fn decode(raw: &str, id: &str) -> Result<Note, String> {
     let json = header
         .strip_prefix(PREFIX)
         .and_then(|s| s.strip_suffix(" -->"))
-        .ok_or("Missing Driver Doc note metadata")?;
+        .ok_or("Missing Nook note metadata")?;
     let mut note: Note = serde_json::from_str(json).map_err(|_| "Invalid note metadata")?;
     if note.id != id || !valid_id(id) || text.len() > MAX_TEXT {
         return Err("Invalid note identity or size".into());
@@ -134,7 +134,7 @@ impl Store {
             options.share_mode(0);
         }
         let lock = options.open(root.join(".lock")).map_err(|_| {
-            "Notes is already open in another Driver Doc window, or the vault is not writable."
+            "Notes is already open in another Nook window, or the vault is not writable."
                 .to_string()
         })?;
         let mut notes = vec![];
@@ -185,7 +185,7 @@ impl Store {
         let path = self.root.join(format!("{}.md", n.id));
         let expected = self.known.get(&n.id);
         match (expected,path.exists()){
-            (Some(expected),true)=>{if &read(&path)?!=expected{return Err("This note changed outside Driver Doc. The external file was not overwritten.".into());}},
+            (Some(expected),true)=>{if &read(&path)?!=expected{return Err("This note changed outside Nook. The external file was not overwritten.".into());}},
             (None,false)=>{},_=>return Err("The note file was moved, replaced, or created elsewhere. Your draft has not overwritten it.".into())
         }
         let raw = encode(n)?;

@@ -267,7 +267,7 @@ impl State {
 
 fn setup(state: &mut State, waker: Waker) {
     let cache = ImageCache::new(waker.clone());
-    let background = cache.load(include_bytes!("../assets/background.png").as_slice());
+    let background = cache.load(include_bytes!("../assets/brand/nook-background.png").as_slice());
     if let Err(error) = background.wait() {
         state.notice = Some(format!("The background could not be loaded: {error}"));
     }
@@ -344,6 +344,8 @@ fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
 }
 
 fn main() {
+    #[cfg(target_os = "windows")]
+    rune::set_app_icon_resource(101);
     let args: Vec<_> = std::env::args().collect();
     if let Some(index) = args.iter().position(|a| a == "--scan-json") {
         let Some(path) = args.get(index + 1) else {
@@ -451,7 +453,7 @@ fn main() {
             }),
             ("changes", |s| s.page = Page::Changes),
         ],
-        ..AppSpec::new("Driver Doc", (1480.0, 960.0), State::init, ui::view)
+        ..AppSpec::new("Nook", (1480.0, 960.0), State::init, ui::view)
     })
     .on_visibility(|s, visible, _| {
         if visible && s.section == Section::Pocket {

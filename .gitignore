@@ -2,6 +2,7 @@
 /.deps/
 /artifacts/
 *.log
+__pycache__/
 
 # Original local design references; the app uses background.png.
 /assets/bay.jpg

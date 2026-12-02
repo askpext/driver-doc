@@ -25,24 +25,27 @@ pub(super) fn view(s: &State) -> El {
                             MUTED,
                         )),
                 )
-                .child(button(
-                    "pocket-enable",
-                    if p.running() {
-                        "Stop Pocket"
-                    } else if p.starting {
-                        "Starting…"
-                    } else {
-                        "Enable Pocket"
-                    },
-                    !p.running(),
-                    |s| {
-                        if s.pocket.running() {
-                            s.pocket.stop();
-                        } else if let Some(w) = s.waker.clone() {
-                            s.pocket.start(w);
-                        }
-                    },
-                )),
+                .child(
+                    button(
+                        "pocket-enable",
+                        if p.running() {
+                            "Stop Pocket"
+                        } else if p.starting {
+                            "Starting…"
+                        } else {
+                            "Enable Pocket"
+                        },
+                        !p.running(),
+                        |s| {
+                            if s.pocket.running() {
+                                s.pocket.stop();
+                            } else if let Some(w) = s.waker.clone() {
+                                s.pocket.start(w);
+                            }
+                        },
+                    )
+                    .disabled(p.starting),
+                ),
         );
     for notice in [p.notice.as_ref(), p.view.error.as_ref()]
         .into_iter()
@@ -434,9 +437,21 @@ pub(super) fn view(s: &State) -> El {
             );
         }
     }
-    body = body.child(button("pocket-options", "Connection options", false, |s| {
-        s.pocket.options = !s.pocket.options
-    }));
+    if !p.running() {
+        body = body.child(
+            action_button(
+                "pocket-options",
+                if p.options {
+                    "Hide connection options"
+                } else {
+                    "Connection options"
+                },
+                ButtonTone::Quiet,
+                |s| s.pocket.options = !s.pocket.options,
+            )
+            .child(icon(&icons::CONTROL, 15.0).color(c(MUTED))),
+        );
+    }
     if p.options && !p.running() {
         body = body
             .child(

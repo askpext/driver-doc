@@ -71,7 +71,7 @@ pub fn app_groups(snapshot: &Snapshot, sort: Sort) -> Vec<AppGroup> {
                 .or_else(|| process.name.strip_suffix(".EXE"))
                 .unwrap_or(&process.name);
             let name = match stem.to_lowercase().as_str() {
-                "driver-doc" => "Driver Doc".into(),
+                "driver-doc" | "nook" => "Nook".into(),
                 "msedge" => "Microsoft Edge".into(),
                 "chrome" => "Google Chrome".into(),
                 "firefox" => "Firefox".into(),

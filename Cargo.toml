@@ -2,7 +2,7 @@
 name = "driver-doc"
 version = "0.1.0"
 edition = "2024"
-description = "A minimal, portable Windows 11 driver dashboard built with Rust and Rune."
+description = "Nook: a minimal, portable Windows 11 control app built with Rust and Rune."
 
 [features]
 default = []

@@ -96,7 +96,7 @@ fn blocked(pid: u32, name: &str, handle: Option<&Handle>) -> Option<String> {
         return Some("Protected Windows process".into());
     }
     if pid == own_pid {
-        return Some("This is Driver Doc".into());
+        return Some("This is Nook".into());
     }
     let own_session = session(own_pid);
     if own_session.is_none() || session(pid) != own_session || own_session == Some(0) {
@@ -335,7 +335,7 @@ mod tests {
             .find(|p| p.identity.pid == std::process::id())
             .unwrap();
         assert!(own.end_blocked.is_some());
-        assert!(end_task(own).unwrap_err().contains("Driver Doc"));
+        assert!(end_task(own).unwrap_err().contains("Nook"));
         end_task(&original).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
