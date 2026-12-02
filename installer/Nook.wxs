@@ -1,0 +1,38 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Nook" Manufacturer="askpext" Language="1033"
+           Version="$(var.InstallerVersion)" Scope="perUser" InstallerVersion="500"
+           UpgradeCode="A6B30D1C-90F3-42E0-9D66-362A8D980E71">
+    <!-- The run number advances MSI versions; reruns of one build can replace it. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer Nook build is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Launch Condition="Installed OR VersionNT64" Message="Nook requires 64-bit Windows." />
+    <Icon Id="NookIcon" SourceFile="$(var.ProjectRoot)\assets\brand\nook.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NookIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/askpext/driver-doc" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="Nook">
+        <Component Id="NookApplication" Guid="D89B31D7-BC71-4BE7-94C1-5D7D8853D0BF">
+          <File Id="NookExecutable" Name="Nook.exe" Source="$(var.Executable)">
+            <Shortcut Id="NookStartShortcut" Directory="NookStartMenu" Name="Nook"
+                      WorkingDirectory="INSTALLFOLDER" Advertise="no" Icon="NookIcon" />
+          </File>
+          <File Id="NookNotices" Source="$(var.PayloadDirectory)\THIRD_PARTY_NOTICES.txt" />
+          <File Id="NookReadme" Source="$(var.PayloadDirectory)\README.txt" />
+          <RegistryValue Root="HKCU" Key="Software\askpext\Nook" Name="InstallPath"
+                         Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <RemoveFolder Id="RemoveNookMenu" Directory="NookStartMenu" On="uninstall" />
+          <RemoveFolder Id="RemoveNookDirectory" Directory="INSTALLFOLDER" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="NookStartMenu" Name="Nook" />
+    </StandardDirectory>
+    <Feature Id="NookCore" Title="Nook" Level="1">
+      <ComponentRef Id="NookApplication" />
+    </Feature>
+  </Package>
+</Wix>

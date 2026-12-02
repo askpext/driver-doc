@@ -16,14 +16,14 @@ try {
     cargo build --release --locked --target x86_64-pc-windows-msvc --target-dir $BuildDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Portable release build failed' }
     New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
-    $executable = Join-Path $OutputDirectory 'DriverDoc-windows-x64.exe'
+    $executable = Join-Path $OutputDirectory 'Nook-windows-x64.exe'
     Copy-Item -LiteralPath (Join-Path $BuildDirectory 'x86_64-pc-windows-msvc\release\driver-doc.exe') -Destination $executable -Force
     $notices = Join-Path $OutputDirectory 'THIRD_PARTY_NOTICES.txt'
     Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.txt') -Destination $notices -Force
     $guide = Join-Path $OutputDirectory 'README.txt'
-    $guideText = "Driver Doc $version for Windows 11 x64`r`n`r`nRun DriverDoc-windows-x64.exe. No Rust, installer, or administrator access is required.`r`n`r`nBrowse a category, choose a driver, and use Back or Escape to return. The clock icon opens snapshots. Third-party notices are available there too.`r`n`r`nDriver Doc reads installed driver information. It does not install, remove, or download drivers. Snapshots are saved in %LOCALAPPDATA%\DriverDoc.`r`n`r`nThis early release is unsigned. Windows may display an unknown-publisher warning.`r`n`r`nSource and issues: https://github.com/askpext/driver-doc`r`n"
+    $guideText = "Nook $version for Windows 11 x64`r`n`r`nRun Nook-windows-x64.exe for the portable app, or use Nook-windows-x64.msi to install it for your Windows account. No Rust or developer tools are required.`r`n`r`nDrivers, processes, storage, files, downloads, apps, Control Center, clipboard, Discover, Notes, and Pocket in one native workspace.`r`n`r`nSaved data remains in %LOCALAPPDATA%\DriverDoc for compatibility. Uninstalling the MSI preserves your notes and saved data. Pocket and clipboard capture are opt-in. Use Pocket only on trusted Wi-Fi; its local HTTP connection is not encrypted.`r`n`r`nThese builds are unsigned. Windows may display an unknown-publisher warning.`r`n`r`nSource and issues: https://github.com/askpext/driver-doc`r`n"
     [IO.File]::WriteAllText($guide, $guideText, [Text.UTF8Encoding]::new($false))
-    $archive = Join-Path $OutputDirectory 'DriverDoc-windows-x64.zip'
+    $archive = Join-Path $OutputDirectory 'Nook-windows-x64.zip'
     Compress-Archive -LiteralPath @($executable, $notices, $guide) -DestinationPath $archive -Force
     $checksums = @($executable, $archive) | ForEach-Object {
         $hash = Get-FileHash -LiteralPath $_ -Algorithm SHA256

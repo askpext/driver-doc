@@ -107,6 +107,16 @@ cargo run --locked
 
 Rust and Rune are pinned. Python and an image-generation service are **not** needed to build or run the app.
 
+### Automatic Windows builds
+
+Pushes to `main`, pull requests, and manual runs execute the [Windows build workflow](https://github.com/askpext/driver-doc/actions/workflows/windows.yml). After the tests, it builds an optimized x64 portable EXE, a ZIP, and a **per-user MSI installer**, then checks installation and uninstall on the GitHub runner. Download the `nook-windows-x64-<run>` bundle from a successful run's **Artifacts** section (GitHub sign-in may be required).
+
+The MSI installs to `%LOCALAPPDATA%\Nook`, adds a Start-menu shortcut, and preserves the existing `%LOCALAPPDATA%\DriverDoc` data when uninstalled. It adds no startup task or service. Each workflow run advances the MSI build version so newer builds can replace older ones.
+
+For a public release, bump the Cargo version and its lockfile entry, then push a matching `vMAJOR.MINOR.PATCH` tag. After the build and installer checks pass, the workflow publishes EXE / ZIP / MSI / SHA-256 files to **GitHub Releases**. Ordinary pushes only upload build artifacts. The files remain unsigned; a GitHub build does not provide a Windows publisher certificate.
+
+See [Windows packaging](installer/README.md) for versioning, local packaging, and installer details.
+
 <details>
 <summary><strong>Earlier portable release: Driver Doc v0.1.0</strong></summary>
 

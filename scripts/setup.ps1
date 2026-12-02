@@ -1,3 +1,4 @@
+param([switch]$DependenciesOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $revision = '7e4730f0559b16639bad57ebc3eb5d2bf8b58217'
@@ -18,6 +19,7 @@ if ($head -ne $revision) {
     git -C $rune checkout --detach $revision
     if ($LASTEXITCODE -ne 0) { throw 'Could not check out pinned Rune revision' }
 }
+if ($DependenciesOnly) { return }
 Push-Location $root
 try {
     cargo build --locked

@@ -1,0 +1,142 @@
+name: Windows builds
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Test and package Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+      DOTNET_ROLL_FORWARD: Major
+      DOTNET_NOLOGO: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read version and validate release tag
+        id: version
+        run: |
+          $versionLine = Get-Content Cargo.toml | Where-Object { $_ -match '^version\s*=' } | Select-Object -First 1
+          $version = [regex]::Match($versionLine, '"(\d+\.\d+\.\d+)"').Groups[1].Value
+          if (-not $version) { throw 'Cargo version must be major.minor.patch' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+              throw "Release tag must match Cargo.toml: v$version"
+          }
+          $parts = $version.Split('.')
+          $msiVersion = "$($parts[0]).$($parts[1]).$env:GITHUB_RUN_NUMBER"
+          if ([int]$parts[0] -gt 255 -or [int]$parts[1] -gt 255 -or [int]$env:GITHUB_RUN_NUMBER -gt 65535) {
+              throw 'MSI version exceeds the Windows Installer 255.255.65535 limit'
+          }
+          "app=$version" >> $env:GITHUB_OUTPUT
+          "msi=$msiVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Restore Rust build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-x64-nook-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'scripts/setup.ps1') }}
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup show
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Fetch pinned Rune sources
+        run: ./scripts/setup.ps1 -DependenciesOnly
+
+      - name: Test native app
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
+          node --test tests/pocket-phone.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Phone companion tests failed' }
+
+      - name: Build optimized portable EXE and ZIP
+        run: ./scripts/build-release.ps1
+
+      - name: Set up .NET for WiX
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install pinned MSI packager
+        run: |
+          dotnet tool install wix --tool-path .tools/wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed' }
+
+      - name: Build per-user MSI and checksums
+        env:
+          NOOK_MSI_VERSION: ${{ steps.version.outputs.msi }}
+        run: ./scripts/build-installer.ps1 -InstallerVersion $env:NOOK_MSI_VERSION -WixExecutable ./.tools/wix/wix.exe
+
+      - name: Smoke-test MSI install and uninstall
+        run: ./scripts/test-installer.ps1 -InstallerPath ./artifacts/release/Nook-windows-x64.msi
+
+      - name: Upload Windows downloads
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nook-windows-x64-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+          path: |
+            artifacts/release/Nook-windows-x64.exe
+            artifacts/release/Nook-windows-x64.zip
+            artifacts/release/Nook-windows-x64.msi
+            artifacts/release/SHA256SUMS.txt
+            artifacts/release/README.txt
+            artifacts/release/THIRD_PARTY_NOTICES.txt
+
+      - name: Upload installer logs on failure
+        if: failure() && env.NOOK_MSI_LOGS != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nook-installer-logs-${{ github.run_number }}
+          path: ${{ env.NOOK_MSI_LOGS }}/*.log
+          retention-days: 7
+
+  release:
+    name: Publish tagged release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nook-windows-x64-${{ github.run_number }}
+          path: dist
+
+      - name: Publish EXE, ZIP, MSI, and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag --title "Nook $RELEASE_TAG" --generate-notes dist/*
