@@ -99,8 +99,8 @@ Resource use depends on the section and workload; there is no single RAM or CPU 
 The current Nook experience is available from source on **Windows 11 x64**. Install Git, rustup, Visual Studio C++ Build Tools, and the Windows SDK, then:
 
 ```powershell
-git clone https://github.com/askpext/driver-doc.git
-cd driver-doc
+git clone https://github.com/askpext/nook.git
+cd nook
 .\scripts\setup.ps1
 cargo run --locked
 ```
@@ -109,7 +109,7 @@ Rust and Rune are pinned. Python and an image-generation service are **not** nee
 
 ### Automatic Windows builds
 
-Pushes to `main`, pull requests, and manual runs execute the [Windows build workflow](https://github.com/askpext/driver-doc/actions/workflows/windows.yml). After the tests, it builds an optimized x64 portable EXE, a ZIP, and a **per-user MSI installer**, then checks installation and uninstall on the GitHub runner. Download the `nook-windows-x64-<run>` bundle from a successful run's **Artifacts** section (GitHub sign-in may be required).
+Pushes to `main`, pull requests, and manual runs execute the [Windows build workflow](https://github.com/askpext/nook/actions/workflows/windows.yml). After the tests, it builds an optimized x64 portable EXE, a ZIP, and a **per-user MSI installer**, then checks installation and uninstall on the GitHub runner. Download the `nook-windows-x64-<run>` bundle from a successful run's **Artifacts** section (GitHub sign-in may be required).
 
 The MSI installs to `%LOCALAPPDATA%\Nook`, adds a Start-menu shortcut, and preserves the existing `%LOCALAPPDATA%\DriverDoc` data when uninstalled. It adds no startup task or service. Each workflow run advances the MSI build version so newer builds can replace older ones.
 
@@ -120,7 +120,7 @@ See [Windows packaging](installer/README.md) for versioning, local packaging, an
 <details>
 <summary><strong>Earlier portable release: Driver Doc v0.1.0</strong></summary>
 
-The earlier **Drivers-only** release runs without Rust or installation: [Windows x64 executable](https://github.com/askpext/driver-doc/releases/download/v0.1.0/DriverDoc-windows-x64.exe) · [ZIP](https://github.com/askpext/driver-doc/releases/download/v0.1.0/DriverDoc-windows-x64.zip) · [Checksums](https://github.com/askpext/driver-doc/releases/download/v0.1.0/SHA256SUMS.txt).
+The earlier **Drivers-only** release runs without Rust or installation: [Windows x64 executable](https://github.com/askpext/nook/releases/download/v0.1.0/DriverDoc-windows-x64.exe) · [ZIP](https://github.com/askpext/nook/releases/download/v0.1.0/DriverDoc-windows-x64.zip) · [Checksums](https://github.com/askpext/nook/releases/download/v0.1.0/SHA256SUMS.txt).
 
 It does not contain the expanded Nook interface shown above. This unsigned build may trigger Windows publisher/reputation prompts.
 

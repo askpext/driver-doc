@@ -9,7 +9,7 @@
     <Launch Condition="Installed OR VersionNT64" Message="Nook requires 64-bit Windows." />
     <Icon Id="NookIcon" SourceFile="$(var.ProjectRoot)\assets\brand\nook.ico" />
     <Property Id="ARPPRODUCTICON" Value="NookIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/askpext/driver-doc" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/askpext/nook" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
     <StandardDirectory Id="LocalAppDataFolder">
