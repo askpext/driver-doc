@@ -14,7 +14,7 @@
 
 ## Take a look
 
-Eleven sections. One slim sidebar. Click any screenshot for a closer look.
+Thirteen sections. One slim sidebar. Click any screenshot for a closer look.
 
 <table>
 <tr>
@@ -81,7 +81,11 @@ Eleven sections. One slim sidebar. Click any screenshot for a closer look.
 
 Files also includes a **Transfers** view: native copy/move queues, conflict choices, byte progress, speed history, and retryable receipts. It appears in the sidebar when there is work to review.
 
+**Workspaces** brings your setup together: save apps, files, web links, a project folder, and a focus note behind an ASCII card. Open it to launch the external items and prepare Files / Notes inside Nook. Setup editing stays out of the main grid; everything is saved locally, with no background watcher.
+
 Screenshots are captured from the Windows development app; Notes uses demo content. They show real UI, not mockups.
+
+**Excalidraw** adds an offline drawing canvas inside Nook, with local board/library saves and scene/image exports. It loads on demand in Windows WebView2 and releases its controller after saving when you leave. This section uses more memory than the native pages while open. See [canvas behavior and build checks](docs/excalidraw.md).
 
 ## Small by design
 
@@ -127,6 +131,12 @@ It does not contain the expanded Nook interface shown above. This unsigned build
 </details>
 
 ## Under the hood
+
+### For assistants and scripts
+
+Enable **Agent access** in Nook to inspect the real UI, navigate sections, read process summaries, and optionally search Notes through JSON CLI commands or a local **stdio MCP server**. Access starts off; Notes needs a separate permission. This first version exposes selected navigation actions, with destructive operations unavailable to agents.
+
+Run `Nook.exe mcp` from a compatible MCP client, or `Nook.exe ui inspect --json` from a script. See [setup, permissions, commands, and automated QA](docs/automation.md).
 
 ```powershell
 cargo test --locked

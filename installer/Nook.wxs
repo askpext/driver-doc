@@ -11,6 +11,12 @@
     <Property Id="ARPPRODUCTICON" Value="NookIcon" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/askpext/nook" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Restore a custom install location during maintenance and uninstall.
+         Directory properties are not remembered by Windows Installer. -->
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="SavedInstallFolder" Root="HKCU" Key="Software\askpext\Nook"
+                      Name="InstallPath" Type="raw" />
+    </Property>
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="INSTALLFOLDER" Name="Nook">

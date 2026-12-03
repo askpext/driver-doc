@@ -31,6 +31,11 @@ mod storage_ui;
 #[path = "transfers_ui.rs"]
 mod transfers_ui;
 pub use files_ui::key as files_key;
+#[path = "drawing_ui.rs"]
+mod drawing_ui;
+#[path = "workspaces_ui.rs"]
+mod workspaces_ui;
+pub use workspaces_ui::key as workspaces_key;
 
 fn icon(glyph: &'static Icon, size: f32) -> El {
     rune::icon(icons::at_size(glyph, size), size)
@@ -204,7 +209,9 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
                 })),
         );
     }
-    let page = if s.section == Section::Processes {
+    let page = if s.automation.panel {
+        stage(agent_panel(s).max_w(850.0))
+    } else if s.section == Section::Processes {
         stage(processes(s))
     } else if s.section == Section::Storage {
         stage(storage_ui::view(s))
@@ -226,6 +233,10 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
         stage(notes_ui::view(s))
     } else if s.section == Section::Pocket {
         stage(pocket_ui::view(s))
+    } else if s.section == Section::Workspaces {
+        stage(workspaces_ui::view(s))
+    } else if s.section == Section::Excalidraw {
+        stage(drawing_ui::view(s))
     } else {
         match s.page {
             Page::Overview => home(s),
@@ -267,7 +278,7 @@ fn sidebar(s: &State) -> El {
         .w(82.0)
         .h_full()
         .padding(8.0)
-        .gap(6.0)
+        .gap(4.0)
         .radius(25.0)
         .continuous_corners()
         .backdrop_blur(20.0)
@@ -306,6 +317,18 @@ fn sidebar(s: &State) -> El {
         ),
         (Section::Discover, "nav-discover", "Discover", &icons::GLOBE),
         (Section::Notes, "nav-notes", "Notes", &icons::NOTES),
+        (
+            Section::Excalidraw,
+            "nav-excalidraw",
+            "Excalidraw",
+            &icons::GRAPHICS,
+        ),
+        (
+            Section::Workspaces,
+            "nav-workspaces",
+            "Workspaces",
+            &icons::LAYERS,
+        ),
         (Section::Pocket, "nav-pocket", "Pocket", &icons::PHONE),
         (
             Section::Transfers,
@@ -328,9 +351,9 @@ fn sidebar(s: &State) -> El {
                 .focusable(true)
                 .w_full()
                 .h(if s.files.operations.show_transfers() {
-                    40.0
+                    38.0
                 } else {
-                    44.0
+                    40.0
                 })
                 .center()
                 .gap(4.0)
@@ -363,12 +386,27 @@ fn sidebar(s: &State) -> El {
 
 fn topbar(s: &State) -> El {
     let mut bar = row().w_full().h(38.0).gap(10.0).center_y();
-    if s.section == Section::Drivers && s.page != Page::Overview {
+    if !s.automation.panel && s.section == Section::Drivers && s.page != Page::Overview {
         bar = bar.child(icon_button("back", "Back", &icons::BACK, |s| s.back()));
     }
     bar = bar
         .child(label("nook", 14.0, 500.0, INK).key("brand"))
         .child(spacer());
+    bar = bar.child(button(
+        "agent-panel",
+        if s.automation.enabled() {
+            "Agent access · On"
+        } else {
+            "Agent access"
+        },
+        false,
+        |s| {
+            s.automation.panel = !s.automation.panel;
+            if s.automation.panel {
+                s.drawing.leave();
+            }
+        },
+    ));
     if s.section == Section::Drivers {
         bar = bar.child(icon_button(
             "nav-changes",
@@ -378,6 +416,28 @@ fn topbar(s: &State) -> El {
         ));
     }
     bar
+}
+
+fn agent_panel(s: &State) -> El {
+    let mut panel = col().key("agent-access-panel").w_full().padding(16.0).gap(12.0)
+        .radius(16.0).fill(Color::WHITE.alpha(0.045)).border(1.0, Color::WHITE.alpha(0.10))
+        .child(row().w_full().center_y().gap(12.0)
+            .child(col().grow(1.0).min_w(0.0).gap(5.0)
+                .child(label("Local agent access", 16.0, 550.0, INK))
+                .child(label("Let connected assistants inspect Nook and navigate its sections. Only software running as your Windows account can connect.", 11.0, 400.0, MUTED).w_full().wrap()))
+            .child(button("agent-toggle", if s.automation.enabled() { "Disable access" } else { "Enable access" }, !s.automation.enabled(), crate::automation::toggle))
+            .child(button("agent-close", "Done", false, |s| s.automation.panel=false)))
+        .child(label("Scope: current UI metadata and process summaries. Clipboard and Pocket content stays redacted. No file writes, uninstall, End Task, or system-setting changes are exposed.", 10.0, 400.0, MUTED).w_full().wrap());
+    if s.automation.enabled() {
+        panel = panel.child(row().w_full().gap(12.0).center_y()
+            .child(label("Notes titles, snippets, and visible note text require separate permission.", 11.0, 400.0, MUTED).grow(1.0).min_w(0.0).wrap())
+            .child(button("agent-notes", if s.automation.allow_notes { "Notes access: Allowed" } else { "Allow Notes access" }, false, |s| s.automation.allow_notes = !s.automation.allow_notes)))
+            .child(label("CLI: Nook.exe status --json    ·    MCP: Nook.exe mcp", 10.0, 400.0, ACCENT).font(TextStyle::new(10.0,400.0).mono()));
+    }
+    if let Some(notice) = &s.automation.notice {
+        panel = panel.child(label(notice, 11.0, 400.0, ACCENT).w_full().wrap());
+    }
+    panel
 }
 
 fn percent(value: Option<f64>) -> String {

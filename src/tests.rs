@@ -2,7 +2,7 @@ use super::*;
 use inventory::{Driver, Inventory};
 use rune::{Env, Runtime};
 
-fn state() -> State {
+pub(crate) fn state() -> State {
     let drivers = [
         ("gpu", "Example graphics", "DISPLAY", 0),
         ("wifi", "Example network", "NET", 28),
@@ -21,6 +21,9 @@ fn state() -> State {
     })
     .collect();
     State {
+        automation: Default::default(),
+        workspaces: Default::default(),
+        drawing: Default::default(),
         section: Section::Drivers,
         processes: processes::ProcessState::default(),
         storage: storage::StorageState::default(),
@@ -52,7 +55,39 @@ fn state() -> State {
     }
 }
 
-fn process_state() -> State {
+#[test]
+fn excalidraw_sidebar_and_canvas_fit_without_exposing_canvas_content_to_agents() {
+    for size in [(1180.0, 760.0), (1480.0, 960.0)] {
+        let mut s = state();
+        s.files.operations.active = Some(file_ops::Action::Copy);
+        let mut rt = Runtime::new(s, ui::view, size, Env::new(false, 1.0));
+        rt.frame(0.0);
+        tap(&mut rt, "nav-excalidraw");
+        settle(&mut rt);
+        assert_eq!(rt.state.section, Section::Excalidraw);
+        for key in [
+            "nav-excalidraw",
+            "nav-workspaces",
+            "nav-pocket",
+            "nav-transfers",
+            "excalidraw-page",
+            "excalidraw-canvas",
+        ] {
+            assert_inside(&rt, key, size);
+        }
+        let (rect, _) = rt.presented("excalidraw-canvas").unwrap();
+        assert!(rect[2] > 600.0 && rect[3] > 300.0);
+        assert_eq!(
+            automation::inspect(&rt.state, &rt.elements())["private_content_redacted"],
+            true
+        );
+        tap(&mut rt, "nav-drivers");
+        assert!(rt.find("nav-excalidraw").is_some());
+        assert!(!rt.state.drawing.ready);
+    }
+}
+
+pub(crate) fn process_state() -> State {
     let mut s = state();
     s.processes.snapshot = Some(processes::Snapshot {
         cpu: Some(24.0),
@@ -443,7 +478,7 @@ fn storage_pool_and_breakdown_fit_both_supported_sizes() {
     }
 }
 
-fn settle(rt: &mut Runtime<State>) {
+pub(crate) fn settle(rt: &mut Runtime<State>) {
     for _ in 0..65 {
         rt.frame(1.0 / 60.0);
     }
@@ -1508,7 +1543,7 @@ fn clipboard_grid_preview_search_and_seventh_navigation_fit_both_sizes() {
     }
 }
 
-fn tap(rt: &mut Runtime<State>, key: &str) {
+pub(crate) fn tap(rt: &mut Runtime<State>, key: &str) {
     let (x, y) = rt
         .find(key)
         .unwrap_or_else(|| panic!("Missing control: {key}"));
@@ -1606,7 +1641,7 @@ fn launcher_list_and_details_fit_both_supported_window_sizes() {
     }
 }
 
-fn assert_inside(rt: &Runtime<State>, key: &str, size: (f32, f32)) {
+pub(crate) fn assert_inside(rt: &Runtime<State>, key: &str, size: (f32, f32)) {
     let (rect, _) = rt.presented(key).unwrap();
     assert!(rect[0] >= 0.0 && rect[1] >= 0.0, "{key}: {rect:?}");
     assert!(

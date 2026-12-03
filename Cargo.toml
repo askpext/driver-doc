@@ -5,7 +5,8 @@ edition = "2024"
 description = "Nook: a minimal, portable Windows 11 control app built with Rust and Rune."
 
 [features]
-default = []
+default = ["canvas"]
+canvas = ["dep:nook-canvas"]
 tooling = ["rune/tooling"]
 
 [dependencies]
@@ -20,6 +21,7 @@ windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Co
 windows-core = "0.62.2"
 windows-registry = "0.6.1"
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_RemoteDesktop", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Graphics_Gdi", "Win32_System_Environment", "Win32_System_Registry", "Win32_Security_Cryptography"] }
+nook-canvas = { path = "crates/nook-canvas", optional = true }
 
 [patch.crates-io]
 wgpu-hal = { path = ".deps/rune/vendor/wgpu-hal" }

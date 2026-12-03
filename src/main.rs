@@ -2,10 +2,12 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod apps;
+mod automation;
 mod clipboard;
 mod control;
 mod discover;
 mod downloads;
+mod drawing;
 mod file_ops;
 mod files;
 mod icons;
@@ -19,6 +21,7 @@ mod storage;
 mod tests;
 mod transfers;
 mod ui;
+mod workspaces;
 
 use inventory::Inventory;
 use rune::{AppSpec, Image, ImageCache, TextEdit, Tx, Waker};
@@ -46,9 +49,14 @@ enum Section {
     Discover,
     Notes,
     Pocket,
+    Workspaces,
+    Excalidraw,
 }
 
 struct State {
+    automation: automation::Automation,
+    workspaces: workspaces::Workspaces,
+    drawing: drawing::Drawing,
     section: Section,
     processes: processes::ProcessState,
     storage: storage::StorageState,
@@ -77,6 +85,11 @@ struct State {
 
 impl State {
     fn switch_section(&mut self, section: Section) {
+        self.automation.panel = false;
+        if self.section == Section::Excalidraw && section != Section::Excalidraw {
+            self.drawing.leave();
+        }
+        self.workspaces.leave();
         if section == Section::Pocket {
             self.pocket.show();
         } else {
@@ -89,6 +102,11 @@ impl State {
             self.files.preview.close();
         }
         self.section = section;
+        if section == Section::Workspaces {
+            if let Some(waker) = self.waker.clone() {
+                self.workspaces.initialize(waker);
+            }
+        }
         if section != Section::Downloads {
             self.downloads.hide();
         }
@@ -190,6 +208,9 @@ impl State {
             .and_then(|i| i.drivers.first())
             .map(|d| d.id.clone());
         Self {
+            automation: Default::default(),
+            workspaces: Default::default(),
+            drawing: Default::default(),
             section: Section::Drivers,
             processes: processes::ProcessState::default(),
             storage: storage::StorageState::default(),
@@ -214,6 +235,85 @@ impl State {
             scanning: false,
             problems_only: false,
             notice,
+        }
+    }
+    fn open_workspace_item(&mut self, item: workspaces::Item, tx: &mut Tx) {
+        use workspaces::Kind;
+        match item.kind {
+            Kind::Folder => {
+                self.switch_section(Section::Files);
+                if let Some(waker) = self.waker.clone() {
+                    self.files.navigate(item.target.into(), waker);
+                }
+            }
+            Kind::Note => {
+                self.switch_section(Section::Notes);
+                if self.notes.loaded {
+                    if self
+                        .notes
+                        .notes
+                        .iter()
+                        .any(|n| n.id == item.target && !n.trashed)
+                    {
+                        self.notes.open(&item.target);
+                    } else {
+                        self.notice = Some("That workspace note is missing or in Trash.".into());
+                    }
+                } else {
+                    self.workspaces.pending_note = Some(item.target);
+                }
+            }
+            Kind::Link => {
+                if let Err(e) = tx.open_url_then(&item.target, |s: &mut State, result, _| {
+                    if let Err(e) = result {
+                        s.notice = Some(format!("Could not open workspace link: {e}"));
+                    }
+                }) {
+                    self.notice = Some(e.to_string());
+                }
+            }
+            Kind::App | Kind::File => {
+                if let Err(e) = tx.open_path(item.target) {
+                    self.notice = Some(e.to_string());
+                }
+            }
+        }
+    }
+    fn open_workspace(&mut self, plan: workspaces::Plan, tx: &mut Tx) {
+        let external_count = plan
+            .items
+            .iter()
+            .filter(|i| {
+                matches!(
+                    i.kind,
+                    workspaces::Kind::App | workspaces::Kind::File | workspaces::Kind::Link
+                )
+            })
+            .count();
+        self.notice = Some(if plan.skipped.is_empty() {
+            format!("Workspace ready · {external_count} external open request(s) sent.")
+        } else {
+            format!(
+                "Workspace opened with skipped items: {}",
+                plan.skipped.join(" · ")
+            )
+        });
+        let mut folder = None;
+        let mut note = None;
+        for item in plan.items {
+            match item.kind {
+                workspaces::Kind::Folder => folder = Some(item),
+                workspaces::Kind::Note => note = Some(item),
+                _ => {
+                    self.open_workspace_item(item, tx);
+                }
+            }
+        }
+        if let Some(item) = folder {
+            self.open_workspace_item(item, tx);
+        }
+        if let Some(item) = note {
+            self.open_workspace_item(item, tx);
         }
     }
     fn scan(&mut self) {
@@ -279,6 +379,7 @@ fn setup(state: &mut State, waker: Waker) {
 }
 
 fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
+    let drawing_changed = state.drawing.poll(tx);
     let processes_changed = state.processes.poll();
     let storage_changed = state.storage.poll();
     let files_changed = state.files.poll(state.waker.clone());
@@ -288,7 +389,32 @@ fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
     let downloads_changed = state.downloads.poll();
     let discover_changed = state.discover.poll();
     let notes_changed = state.notes.poll();
+    let (workspaces_changed, workspace_plan) = state.workspaces.poll();
+    if let Some(plan) = workspace_plan {
+        if state.section == Section::Workspaces {
+            state.open_workspace(plan, tx);
+        }
+    }
+    let mut workspace_note_changed = false;
+    if state.workspaces.pending_note.is_some()
+        && (state.notes.loaded || (!state.notes.loading && state.notes.notice.is_some()))
+    {
+        if let Some(id) = state.workspaces.pending_note.take() {
+            if state.section == Section::Notes
+                && state.notes.loaded
+                && state.notes.notes.iter().any(|n| n.id == id && !n.trashed)
+            {
+                state.notes.open(&id);
+            } else {
+                state.notice = Some(
+                    "Could not open the saved workspace note. Check Notes for details.".into(),
+                );
+            }
+            workspace_note_changed = true;
+        }
+    }
     let pocket_changed = state.pocket.poll(&mut state.notes);
+    let automation_changed = automation::poll(state, tx);
     let background_changed = processes_changed
         || storage_changed
         || files_changed
@@ -298,7 +424,10 @@ fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
         || downloads_changed
         || discover_changed
         || notes_changed
-        || pocket_changed;
+        || pocket_changed
+        || automation_changed;
+    let background_changed =
+        background_changed || workspaces_changed || workspace_note_changed || drawing_changed;
     if apps_changed && state.section == Section::Apps {
         tx.animated();
     }
@@ -344,6 +473,10 @@ fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
 }
 
 fn main() {
+    let cli_args: Vec<_> = std::env::args().skip(1).collect();
+    if let Some(code) = automation::run_cli(&cli_args) {
+        std::process::exit(code);
+    }
     #[cfg(target_os = "windows")]
     rune::set_app_icon_resource(101);
     let args: Vec<_> = std::env::args().collect();
@@ -370,6 +503,16 @@ fn main() {
         setup: Some(setup),
         poll: Some(poll),
         on_key: Some(|s, event, tx| {
+            if s.automation.panel {
+                if event.key == rune::Key::Escape {
+                    s.automation.panel = false;
+                    return true;
+                }
+                return false;
+            }
+            if s.section == Section::Workspaces {
+                return ui::workspaces_key(s, event, tx);
+            }
             if s.section == Section::Notes {
                 return ui::notes_key(s, event, tx);
             }
@@ -455,7 +598,17 @@ fn main() {
         ],
         ..AppSpec::new("Nook", (1480.0, 960.0), State::init, ui::view)
     })
+    .on_window(drawing::bind_window)
+    .on_close_request(|s, _| {
+        if s.drawing.request_close() {
+            rune::CloseResponse::Defer
+        } else {
+            rune::CloseResponse::Close
+        }
+    })
+    .on_close(|s, _| s.drawing.close())
     .on_visibility(|s, visible, _| {
+        s.drawing.visibility(visible);
         if visible && s.section == Section::Pocket {
             s.pocket.show();
         } else {

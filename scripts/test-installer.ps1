@@ -26,6 +26,8 @@ try {
     Invoke-Msi '/x' (Join-Path $smokeRoot 'uninstall.log')
     Write-Output "Installer smoke logs: $smokeRoot"
 }
-if (Test-Path -LiteralPath (Join-Path $install 'Nook.exe')) { throw 'Uninstall left Nook.exe behind' }
+foreach ($name in @('Nook.exe', 'README.txt', 'THIRD_PARTY_NOTICES.txt')) {
+    if (Test-Path -LiteralPath (Join-Path $install $name)) { throw "Uninstall left $name behind" }
+}
 if (Test-Path -LiteralPath $shortcut) { throw 'Uninstall left its Start-menu shortcut behind' }
 Write-Output 'MSI installation, shortcut, and uninstall checks passed.'

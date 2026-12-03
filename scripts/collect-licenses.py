@@ -21,7 +21,7 @@ while pending:
     pending.extend(dep["pkg"] for dep in nodes[package_id]["deps"])
 
 sections = [
-    "DRIVER DOC — THIRD-PARTY NOTICES\n\n"
+    "NOOK — THIRD-PARTY NOTICES\n\n"
     "Notices for the pinned Windows dependency graph, bundled fonts, and icons.\n"
     "Build-time dependencies may also be listed. This document does not license Driver Doc's original application code.\n"
 ]
@@ -36,7 +36,7 @@ def add_material(title, path):
         item["titles"].append(title)
 
 for package in sorted(metadata["packages"], key=lambda p: (p["name"], p["version"])):
-    if package["id"] not in reachable or package["name"] == "driver-doc":
+    if package["id"] not in reachable or package["name"] in {"driver-doc", "nook-canvas"}:
         continue
     directory = Path(package["manifest_path"]).parent
     heading = f"{package['name']} {package['version']}"
@@ -81,8 +81,11 @@ for path in sorted((rust_docs / "licenses").glob("*")):
         add_material(f"Rust standard library / toolchain — {path.name}", path)
 
 sections.append("\nFULL LICENSE AND NOTICE TEXTS\n")
+canvas_notices = ROOT / "assets" / "excalidraw" / "THIRD_PARTY_NOTICES.txt"
+if canvas_notices.is_file():
+    add_material("Offline Excalidraw editor, JavaScript dependencies, and fonts", canvas_notices)
 for item in materials.values():
     sections.append("\n" + "=" * 72 + "\n" + "\n".join(item["titles"]) + "\n\n" + item["content"] + "\n")
 output = ROOT / "THIRD_PARTY_NOTICES.txt"
-output.write_text("\n".join(sections), encoding="utf-8")
+output.write_text("\n".join(line.rstrip() for line in "\n".join(sections).splitlines()) + "\n", encoding="utf-8")
 print(f"Collected {len(reachable) - 1} dependency entries and {len(materials)} notice texts ({output.stat().st_size:,} bytes).")

@@ -23,6 +23,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '1'
       DOTNET_ROLL_FORWARD: Major
       DOTNET_NOLOGO: '1'
     defaults:
@@ -75,8 +76,30 @@ jobs:
           node --test tests/pocket-phone.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Phone companion tests failed' }
 
+      - name: Test offline drawing editor
+        run: |
+          npm ci --prefix web/excalidraw --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Canvas dependencies failed' }
+          npm test --prefix web/excalidraw
+          if ($LASTEXITCODE -ne 0) { throw 'Canvas persistence tests failed' }
+          node web/excalidraw/browser-test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Canvas browser smoke test failed' }
+
+      - name: Test embedded Windows canvas host
+        run: |
+          cargo test --manifest-path crates/nook-canvas/Cargo.toml --locked --target-dir target
+          if ($LASTEXITCODE -ne 0) { throw 'Canvas host tests failed' }
+          cargo test --manifest-path crates/nook-canvas/Cargo.toml --locked --target-dir target embedded_canvas_loads_offline_and_acknowledges_local_commit -- --ignored --nocapture
+          if ($LASTEXITCODE -ne 0) { throw 'Embedded canvas smoke test failed' }
+
       - name: Build optimized portable EXE and ZIP
         run: ./scripts/build-release.ps1
+
+      - name: Test executable CLI and MCP against isolated UI fixture
+        run: |
+          $env:NOOK_AUTOMATION_EXE = (Resolve-Path ./artifacts/release/Nook-windows-x64.exe).Path
+          cargo test --locked automation::tests::executable_cli_and_mcp_roundtrip -- --ignored --exact --nocapture
+          if ($LASTEXITCODE -ne 0) { throw 'Executable automation tests failed' }
 
       - name: Set up .NET for WiX
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
