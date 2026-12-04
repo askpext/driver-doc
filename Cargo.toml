@@ -1,6 +1,6 @@
 [package]
 name = "driver-doc"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Nook: a minimal, portable Windows 11 control app built with Rust and Rune."
 

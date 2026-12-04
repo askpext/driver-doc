@@ -10,7 +10,7 @@
 
 **Your devices, without the digging.** Six focused categories, searchable driver details, and snapshots to see what changed. The place Nook started; now one part of a much bigger app.
 
-> **In development.** These screenshots show the current source build. The public **v0.1.0** download is the earlier **Driver Doc**, with Drivers only. Nook's expanded feature set has not been released as a downloadable binary yet.
+> **Nook v0.2.0** brings the full workspace to Windows 11 x64. [Download the installer](https://github.com/askpext/nook/releases/download/v0.2.0/Nook-windows-x64.msi) or [run the portable EXE](https://github.com/askpext/nook/releases/download/v0.2.0/Nook-windows-x64.exe). No Rust or developer setup required.
 
 ## Take a look
 
@@ -100,7 +100,20 @@ Resource use depends on the section and workload; there is no single RAM or CPU 
 
 ## Run Nook
 
-The current Nook experience is available from source on **Windows 11 x64**. Install Git, rustup, Visual Studio C++ Build Tools, and the Windows SDK, then:
+Download **[Nook v0.2.0](https://github.com/askpext/nook/releases/tag/v0.2.0)** for **Windows 11 x64**:
+
+| Download | Use it for |
+| --- | --- |
+| [MSI installer](https://github.com/askpext/nook/releases/download/v0.2.0/Nook-windows-x64.msi) | Install for your Windows account and add a Start-menu shortcut |
+| [Portable EXE](https://github.com/askpext/nook/releases/download/v0.2.0/Nook-windows-x64.exe) | Download and run directly |
+| [Portable ZIP](https://github.com/askpext/nook/releases/download/v0.2.0/Nook-windows-x64.zip) | EXE, quick-start guide, and third-party notices together |
+| [SHA-256 checksums](https://github.com/askpext/nook/releases/download/v0.2.0/SHA256SUMS.txt) | Verify the downloads |
+
+No Rust, Node, or developer tools are required to run Nook. Excalidraw uses Microsoft Edge WebView2 Runtime, normally included with Windows 11. These builds are unsigned, so Windows may show an unknown-publisher or reputation prompt. Existing local data remains in `%LOCALAPPDATA%\DriverDoc`.
+
+### Build from source
+
+Install Git, rustup, Visual Studio C++ Build Tools, and the Windows SDK, then:
 
 ```powershell
 git clone https://github.com/askpext/nook.git
